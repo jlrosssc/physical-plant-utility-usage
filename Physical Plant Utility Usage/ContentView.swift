@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  Physical Plant Emergency Planning
+//  Physical Plant Utility Usage
 //
 //  Created by Joe Ross on 7/14/26.
 //
@@ -29,7 +29,18 @@ struct ContentView: View {
                 .padding()
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Emergency Utilities")
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Emergency Utilities Consumption")
+                        .font(.headline.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
@@ -54,9 +65,9 @@ struct ContentView: View {
     private var resourceSummary: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
             MetricCard(title: "Planning fuel", value: results.totalFuelGPH.formatted(.number.precision(.fractionLength(1))), unit: "gal/hr", systemImage: "fuelpump")
-            MetricCard(title: "24 hr fuel", value: results.dailyFuelGallons.formatted(.number.precision(.fractionLength(0))), unit: "gal", systemImage: "calendar")
+            MetricCard(title: "Timeframe fuel", value: results.fuelForTimeframe.formatted(.number.precision(.fractionLength(0))), unit: "gal", systemImage: "calendar")
             MetricCard(title: "Planning water", value: results.totalWaterGPD.formatted(.number.precision(.fractionLength(0))), unit: "gal/day", systemImage: "drop.fill")
-            MetricCard(title: "72 hr water", value: results.waterFor72Hours.formatted(.number.precision(.fractionLength(0))), unit: "gal", systemImage: "clock")
+            MetricCard(title: "Timeframe water", value: results.waterForTimeframe.formatted(.number.precision(.fractionLength(0))), unit: "gal", systemImage: "clock")
         }
     }
 
@@ -64,6 +75,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 14) {
             SectionHeader(title: "Runtime", systemImage: "timer")
 
+            SliderInput(title: "Timeframe window", value: $model.timeframeHours, range: 24...168, step: 12, unit: "hr")
             SliderInput(title: "Fuel on site", value: $model.fuelOnSiteGallons, range: 0...100000, step: 500, unit: "gal")
             SliderInput(title: "Usable tank volume", value: $model.usableTankFractionPercent, range: 75...100, step: 1, unit: "%")
             SliderInput(title: "Safety margin", value: $model.safetyMarginPercent, range: 0...35, step: 1, unit: "%")
@@ -138,7 +150,8 @@ struct ContentView: View {
             AssumptionRow(text: "Boiler fuel uses BHP x 33,475 BTU/hr, adjusted for load, fuel HHV, and boiler efficiency.")
             AssumptionRow(text: "Generator fuel interpolates typical diesel load behavior, where light-load fuel use is not linear with kW output.")
             AssumptionRow(text: "Cooling tower makeup includes evaporation, blowdown from cycles of concentration, and drift from circulation rate.")
-            AssumptionRow(text: "Planning totals apply the safety margin; tank runtime uses usable tank volume divided by planning fuel rate.")
+            AssumptionRow(text: "Planning totals apply the safety margin; timeframe totals use the adjustable hour window, defaulting to 96 hours.")
+            AssumptionRow(text: "Tank runtime uses usable tank volume divided by planning fuel rate.")
         }
         .sectionContainer()
     }
@@ -161,6 +174,7 @@ struct PlanningModel {
     var cyclesOfConcentration = 4.0
     var driftPercentOfCirculation = 0.005
 
+    var timeframeHours = 96.0
     var fuelOnSiteGallons = 10000.0
     var usableTankFractionPercent = 90.0
     var safetyMarginPercent = 15.0
@@ -224,12 +238,16 @@ struct PlanningResults {
         totalFuelGPH * 24
     }
 
+    var fuelForTimeframe: Double {
+        totalFuelGPH * model.timeframeHours
+    }
+
     var totalWaterGPD: Double {
         (towerMakeupGPD + boilerWaterGPH * 24) * safetyMultiplier
     }
 
-    var waterFor72Hours: Double {
-        totalWaterGPD * 3
+    var waterForTimeframe: Double {
+        totalWaterGPD * model.timeframeHours / 24
     }
 
     var runtimeHours: Double {
@@ -289,6 +307,8 @@ struct MetricCard: View {
             Text(title)
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
@@ -328,7 +348,9 @@ struct SliderInput: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
                     .font(.subheadline.weight(.medium))
-                Spacer()
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 8)
                 Text(formattedValue)
                     .font(.subheadline.monospacedDigit().weight(.semibold))
                 Text(unit)
@@ -360,7 +382,9 @@ struct ResultRow: View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .foregroundStyle(.secondary)
-            Spacer()
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+            Spacer(minLength: 8)
             Text(value.formatted(.number.precision(.fractionLength(value < 10 ? 2 : 1))))
                 .font(.body.monospacedDigit().weight(.semibold))
             Text(unit)
